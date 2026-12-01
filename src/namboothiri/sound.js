@@ -8,6 +8,13 @@ export function createSound(settings) {
     perfect: [1090, 510, .13, 'triangle', .1],
     hit: [430, 940, .105, 'sine', .11],
     refill: [540, 1180, .22, 'sine', .1],
+    pickup: [660, 1660, .25, 'triangle', .065],
+    armor: [310, 170, .12, 'triangle', .08],
+    wave: [440, 1060, .24, 'sine', .085],
+    saber: [230, 570, .22, 'triangle', .08],
+    twin: [620, 170, .36, 'triangle', .08],
+    lantern: [390, 780, .25, 'sine', .07],
+    slow: [540, 210, .35, 'sine', .075],
     bite: [205, 72, .2, 'triangle', .11],
     cleared: [520, 880, .24, 'sine', .09],
   };

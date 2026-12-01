@@ -1,4 +1,5 @@
 import { HEIGHT, SHOT_ORIGIN, WIDTH, aimDirection } from './game.js';
+import { LURE_RADIUS, POWER_BY_ID, TOOL_LENGTH, WAVE_SPEED, WAVE_TRAIL, bladeAngles, bladeSwing } from './powers.js';
 import portraitUrl from './portrait.webp';
 
 const THEMES = [
@@ -32,7 +33,7 @@ function ellipse(ctx, x, y, rx, ry, color, rotation = 0) {
 function line(ctx, points, color, width = 1, fill = false) {
   ctx.beginPath();
   ctx.moveTo(...points[0]);
-  for (const point of points.slice(1)) ctx.lineTo(...point);
+  for (let i = 1; i < points.length; i++) ctx.lineTo(...points[i]);
   if (fill) {
     ctx.fillStyle = color;
     ctx.fill();
@@ -132,7 +133,7 @@ function drawWeather(ctx, level, time) {
   ctx.restore();
 }
 
-function drawCot(ctx, time, held, aim, faceMood, portrait) {
+function drawCot(ctx, time, strokeTime, held, aim, faceMood, portrait) {
   const wood = '#87505d';
   const edge = '#d38773';
   ellipse(ctx, 215, 615, 178, 32, '#090b205c');
@@ -173,16 +174,17 @@ function drawCot(ctx, time, held, aim, faceMood, portrait) {
 
   const direction = aim ? aimDirection(aim) : { x: .14, y: -.99 };
   const charging = held && !held.ready && !held.past;
-  const stroke = charging ? Math.sin(time * 24) * 7 : held ? 0 : Math.sin(time * 2.8) * 1.4;
+  const strokePhase = strokeTime === null ? 0 : Math.sin(strokeTime * 15);
+  const stroke = strokePhase * (charging ? 13 : 11);
   const point = (distance, side = 0) => [
     SHOT_ORIGIN.x - direction.x * distance - direction.y * side,
     SHOT_ORIGIN.y - direction.y * distance + direction.x * side,
   ];
   const tip = point(0);
-  const base = point(28);
+  const base = point(TOOL_LENGTH);
   const grip = point(13 + stroke);
   line(ctx, [[161, 536], [191, 559], base], '#241d31', 5);
-  line(ctx, [[165, 534], [194, 551 - stroke * .32], grip], '#241d31', 5);
+  line(ctx, [[165, 534], [194 + stroke * .28, 551 + stroke * .46], grip], '#241d31', 5);
   line(ctx, [base, tip], '#88798c', 6.5);
   line(ctx, [base, tip], '#16111c', 4.7);
   ellipse(ctx, ...base, 5, 3.7, '#ce8d77', -.3);
@@ -197,14 +199,14 @@ function drawCot(ctx, time, held, aim, faceMood, portrait) {
     ellipse(ctx, ...tip, glow, glow, held.ready ? '#ffd87950' : '#bfb4ff36');
     ellipse(ctx, ...tip, core, core, held.ready ? '#ffe3a3' : '#deccfb');
   }
-  if (portrait.complete && portrait.naturalWidth) drawPortrait(ctx, portrait, time, held, faceMood);
+  if (portrait.complete && portrait.naturalWidth) drawPortrait(ctx, portrait, strokePhase, held, faceMood);
   else drawFace(ctx, time, Boolean(held), faceMood);
 }
 
-function drawPortrait(ctx, portrait, time, held, mood) {
+function drawPortrait(ctx, portrait, strokePhase, held, mood) {
   ctx.save();
   ctx.translate(131, mood === 'bite' ? 513 : 519);
-  ctx.rotate(mood === 'bite' ? -.26 : .19 + (held ? Math.sin(time * 24) * .025 : 0));
+  ctx.rotate(mood === 'bite' ? -.26 : .19 + (held ? strokePhase * .025 : 0));
   ellipse(ctx, 0, 7, 32, 31, '#20182c60');
   ctx.beginPath();
   ctx.moveTo(-29, 9);
@@ -262,15 +264,33 @@ function drawFace(ctx, time, charging, mood) {
 }
 
 export function drawMosquito(ctx, bug, time) {
-  const flap = Math.sin(time * 64 + (bug.id || 0));
+  const slowed = bug.slowUntil > time;
+  const flap = Math.sin((time - (bug.delay ?? 0)) * 64 + (bug.id || 0));
   const dart = bug.flight === 'dart';
+  const armored = bug.kind === 'armored' && bug.hp > 1;
+  const leader = bug.kind === 'leader';
+  const power = POWER_BY_ID[bug.powerDrop];
   ctx.save();
   ctx.translate(bug.x, bug.y);
+  if (slowed) {
+    ellipse(ctx, 0, 0, 25, 20, '#c9baff2c');
+    line(ctx, [[-21, 8], [-26, 1], [-23, -6]], '#c9baff', 1.5);
+  }
   if (bug.supply) {
     ellipse(ctx, 0, -4, 26, 25, '#ffda5c21');
     ellipse(ctx, 16, -19, 8, 8, '#ffe2a0');
     line(ctx, [[12, -19], [20, -19]], '#523446', 1.5);
     line(ctx, [[16, -23], [16, -15]], '#523446', 1.5);
+  }
+  if (power) {
+    ellipse(ctx, 0, -5, 28, 23, `${power.color}30`);
+    line(ctx, [[0, -47], [13, -34], [0, -21], [-13, -34]], '#17172d', 1, true);
+    line(ctx, [[0, -47], [13, -34], [0, -21], [-13, -34], [0, -47]], power.color, 1.7);
+    ctx.fillStyle = power.color;
+    ctx.font = '700 16px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(power.icon, 0, -34);
   }
   if (bug.warning) {
     const radius = 23 + Math.sin(time * 21) * 3;
@@ -281,22 +301,36 @@ export function drawMosquito(ctx, bug, time) {
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
-    line(ctx, [[0, -35], [0, -29]], '#ffab7d', 2);
-    ellipse(ctx, 0, -26, 1.2, 1.2, '#ffab7d');
+    const markerX = power ? -15 : 0;
+    line(ctx, [[markerX, -35], [markerX, -29]], '#ffab7d', 2);
+    ellipse(ctx, markerX, -26, 1.2, 1.2, '#ffab7d');
   }
+  if (leader) {
+    line(ctx, [[-10, -22], [-6, -14], [0, -21], [6, -14], [10, -22]], '#ffbbaa', 2);
+    ellipse(ctx, 0, -5, 27, 22, '#f6928f26');
+  }
+  if (bug.dashReady && !bug.warning && !bug.supply && !power) {
+    line(ctx, [[-4, -22], [0, -18], [4, -22]], '#a9f3ff', 2);
+  }
+  if (bug.kind === 'follower') ctx.scale(.76, .76);
   ctx.scale(bug.facing || 1, 1);
   ctx.rotate(-.16);
   ellipse(ctx, -4, -6, 21, 13, '#0c122846', -.3);
-  const wingColor = bug.supply ? '#ffd889dc' : dart ? '#9beeeeb8' : '#b8d9ecb8';
+  const wingColor = power?.color ?? (bug.supply ? '#ffd889dc' : dart ? '#9beeeeb8' : '#b8d9ecb8');
   ellipse(ctx, -10, -5, 13, 3.8, bug.supply ? '#d4bb6c9e' : '#a9baf798', -.61 + flap * .62);
   ellipse(ctx, -5, -14, 13, 4.4, wingColor, .52 + flap * .5);
   ellipse(ctx, 2, -13, 11, 3.5, bug.supply ? '#fff0acc2' : '#e1eff5c2', .86 - flap * .48);
   line(ctx, [[1, 3], [-6, 10], [-14, 11]], '#d39b9d', 1.35);
   line(ctx, [[3, 4], [1, 12], [-6, 16]], '#d39b9d', 1.35);
   line(ctx, [[7, 4], [9, 11], [6, 14]], '#d39b9d', 1.35);
-  ellipse(ctx, -8, 1, dart ? 12 : 10, 5.1, bug.supply ? '#d99350' : dart ? '#5bc4c7' : '#dc696e', -.23);
-  line(ctx, [[-10, -3], [-8, 2]], '#ff9f89', 1.7);
-  line(ctx, [[-14, -1], [-12, 3]], '#ff9f89', 1.4);
+  ellipse(ctx, -8, 1, dart ? 12 : 10, 5.1, power?.color ?? (bug.supply ? '#d99350' : dart ? '#5bc4c7' : '#dc696e'), -.23);
+  line(ctx, [[-10, -3], [-8, 2]], dart ? '#c2fffb' : '#ff9f89', dart ? 2.4 : 1.7);
+  line(ctx, [[-14, -1], [-12, 3]], dart ? '#c2fffb' : '#ff9f89', 1.4);
+  if (armored) {
+    ellipse(ctx, -4, 0, 14, 7.5, '#536783');
+    line(ctx, [[-16, 1], [-8, -6], [4, -6], [10, -1]], '#c9d9ef', 2.4);
+    line(ctx, [[-10, -3], [-8, 3], [-3, 5]], '#91a6c3', 1.3);
+  }
   ellipse(ctx, 2, 0, 7, 5.8, '#7f657d');
   ellipse(ctx, 8, -1, 6.4, 6, '#211c3b');
   ellipse(ctx, 10, -3, 4.1, 4.1, '#ffe2aa');
@@ -323,7 +357,114 @@ function drawAim(ctx, target, charge) {
   ellipse(ctx, marker.x, marker.y, 2, 2, color);
 }
 
-function drawEffects(ctx, visualTime, effects) {
+function arc(ctx, x, y, radius, start = 0, end = Math.PI * 2) {
+  ctx.beginPath();
+  ctx.arc(x, y, radius, start, end);
+  ctx.stroke();
+}
+
+function markBladeArc(ctx, blade) {
+  const { x, y } = SHOT_ORIGIN;
+  const first = bladeAngles(blade, blade.born);
+  const last = bladeAngles(blade, blade.born + blade.windup + blade.sweep);
+  ctx.strokeStyle = POWER_BY_ID[blade.id].color;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 7]);
+  for (let i = 0; i < first.length; i++) {
+    arc(ctx, x, y, blade.reach, Math.min(first[i], last[i]), Math.max(first[i], last[i]));
+  }
+  ctx.setLineDash([]);
+}
+
+function drawPowerAim(ctx, id, target) {
+  ctx.save();
+  ctx.globalAlpha = .76;
+  ctx.strokeStyle = POWER_BY_ID[id].color;
+  ctx.lineWidth = 1.5;
+  if (id === 'lantern') {
+    const x = Math.max(15, Math.min(WIDTH - 15, target.x));
+    const y = Math.max(15, Math.min(SHOT_ORIGIN.y - 35, target.y));
+    ctx.setLineDash([5, 8]);
+    arc(ctx, x, y, LURE_RADIUS);
+    ctx.setLineDash([]);
+    arc(ctx, x, y, 12);
+  } else if (id === 'wave') {
+    const direction = aimDirection(target);
+    ctx.setLineDash([7, 8]);
+    line(ctx, [[SHOT_ORIGIN.x, SHOT_ORIGIN.y], [SHOT_ORIGIN.x + direction.x * 140, SHOT_ORIGIN.y + direction.y * 140]], POWER_BY_ID.wave.color, 2);
+  } else {
+    markBladeArc(ctx, bladeSwing(id, aimDirection(target), 0));
+  }
+  ctx.restore();
+}
+
+function drawPower(ctx, power, time, reduced) {
+  const age = time - power.born;
+  const color = POWER_BY_ID[power.id].color;
+  ctx.save();
+  if (power.id === 'wave' && power.index > 0) {
+    const front = age * WAVE_SPEED;
+    const tail = front - WAVE_TRAIL;
+    let start = power.index;
+    while (start > 0 && power.points[start - 1].distance >= tail) start--;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(power.points[start].x, power.points[start].y);
+    for (let i = start + 1; i <= power.index; i++) ctx.lineTo(power.points[i].x, power.points[i].y);
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = .23;
+    ctx.lineWidth = 19;
+    ctx.stroke();
+    ctx.globalAlpha = .95;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    if (front <= power.distance) {
+      const tip = power.points[power.index];
+      ellipse(ctx, tip.x, tip.y, 5.5, 5.5, '#f0fdff');
+    }
+  } else if (power.id === 'saber' || power.id === 'twin') {
+    const { x, y } = SHOT_ORIGIN;
+    ctx.globalAlpha = age < power.windup + power.sweep ? 1 : Math.max(0, (power.duration - age) / .17);
+    if (age < power.windup) {
+      markBladeArc(ctx, power);
+      ctx.globalAlpha = .62;
+    }
+    for (const angle of bladeAngles(power, time)) {
+      const tip = [x + Math.cos(angle) * power.reach, y + Math.sin(angle) * power.reach];
+      line(ctx, [[x, y], tip], `${color}40`, 21);
+      line(ctx, [[x, y], tip], color, 8);
+      line(ctx, [[x, y], tip], '#fff9fb', 3);
+      ellipse(ctx, ...tip, 4, 4, color);
+    }
+    ellipse(ctx, x, y, 10, 10, `${color}85`);
+  } else if (power.id === 'lantern') {
+    const { x, y } = power;
+    const pulse = reduced ? 0 : age * 2.4 % 1;
+    ctx.strokeStyle = `${color}74`;
+    ctx.lineWidth = 1.3;
+    ctx.setLineDash([4, 8]);
+    arc(ctx, x, y, LURE_RADIUS);
+    ctx.setLineDash([]);
+    ctx.strokeStyle = `${color}50`;
+    arc(ctx, x, y, 21 + pulse * 103);
+    ellipse(ctx, x, y, 28, 23, `${color}29`);
+    box(ctx, x - 9, y - 11, 18, 23, '#493943', 5);
+    box(ctx, x - 6, y - 8, 12, 16, color, 3);
+    line(ctx, [[x - 5, y - 11], [x, y - 17], [x + 5, y - 11]], color, 2);
+  } else if (power.id === 'slow') {
+    const fade = Math.min(1, (power.duration - age) * 4);
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = '#a086ff1c';
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.strokeStyle = '#c9baff82';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(3, 3, WIDTH - 6, HEIGHT - 6);
+  }
+  ctx.restore();
+}
+
+function drawEffects(ctx, visualTime, effects, reduced) {
   for (const effect of effects) {
     const age = visualTime - effect.born;
     const progress = Math.min(1, age / effect.duration);
@@ -344,7 +485,7 @@ function drawEffects(ctx, visualTime, effects) {
       ctx.beginPath();
       ctx.arc(x, y, 9 + Math.sqrt(progress) * 33, 0, Math.PI * 2);
       ctx.stroke();
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < (reduced ? 0 : 7); i++) {
         const angle = i * Math.PI * 2 / 7;
         const distance = 11 + progress * (20 + i % 3 * 7);
         ellipse(ctx, x + Math.cos(angle) * distance, y + Math.sin(angle) * distance, 2.9 - progress * 1.8, 1.9, color, angle);
@@ -368,7 +509,7 @@ export function createRoomPainter(onPortraitReady) {
   const background = room.getContext('2d');
   background.scale(2, 2);
   let lastTheme;
-  return (ctx, { level = 0, time = 0, bugs = [], target, charge, effects = [], mood, keyboardAim = false }) => {
+  return (ctx, { level = 0, time = 0, strokeTime = time, bugs = [], target, charge, effects = [], powers, armed, mood, keyboardAim = false }) => {
     const theme = THEMES[Math.min(level, THEMES.length - 1)];
     if (theme !== lastTheme) {
       paintRoom(background, theme);
@@ -376,10 +517,14 @@ export function createRoomPainter(onPortraitReady) {
     }
     ctx.drawImage(room, 0, 0, WIDTH, HEIGHT);
     drawWeather(ctx, level, time);
-    if (target && (charge || keyboardAim)) drawAim(ctx, target, charge);
-    drawCot(ctx, time, charge, charge || keyboardAim || mood === 'shot' ? target : null, mood, portrait);
-    for (const bug of bugs) drawMosquito(ctx, bug, time);
-    drawEffects(ctx, time, effects);
+    if (target && armed) drawPowerAim(ctx, armed, target);
+    else if (target && (charge || keyboardAim)) drawAim(ctx, target, charge);
+    drawCot(ctx, time, strokeTime, charge, charge || armed || keyboardAim || mood === 'shot' ? target : null, mood, portrait);
+    if (powers) for (const power of Object.values(powers)) drawPower(ctx, power, time, strokeTime === null);
+    for (const bug of bugs) {
+      if (bug.x > -24 && bug.x < WIDTH + 24) drawMosquito(ctx, bug, time);
+    }
+    drawEffects(ctx, time, effects, strokeTime === null);
   };
 }
 
@@ -393,7 +538,7 @@ export function drawRoomPreview(canvas) {
     const scale = canvas.width / WIDTH;
     ctx.setTransform(scale, 0, 0, scale, 0, -360 * scale);
     painter(ctx, {
-      level: 2, time: .61, target: { x: 263, y: 437 }, charge: { ready: true },
+      level: 2, time: .61, strokeTime: null, target: { x: 263, y: 437 }, charge: { ready: true },
       bugs: [{ id: 1, x: 263, y: 437, facing: -1 }, { id: 2, x: 168, y: 403, facing: 1 }],
     });
   }

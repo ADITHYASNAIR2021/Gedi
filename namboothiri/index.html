@@ -25,16 +25,18 @@
         <p>It’s past midnight. The mosquitoes have other plans.</p>
         <div class="help-card">
           <h2>How to play</h2>
-          <p>Hold and drag to aim. Release when the stick glows gold. A double zap refunds one shot, and gold-winged carriers replenish two.</p>
-          <p class="keyboard-help"><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> Aim <span></span><kbd>Space</kbd> Charge &amp; fire</p>
-          <p class="bite-rule"><span aria-hidden="true">♡</span> Three bites or zero ammo ends the night.</p>
+          <p>Hold and drag to aim. Release when the stick glows gold. A double zap refunds one shot and gold-winged carriers give you three.</p>
+          <p>Zap a mosquito with a diamond badge to get the power shown on it. You can also buy charges with spare rounds after a clear. Select a power on the side, then aim and release. Slow Swarm starts immediately.</p>
+          <p class="keyboard-help"><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> Aim <span></span><kbd>Space</kbd> Fire <span></span><kbd>1–5</kbd> Powers</p>
+          <p class="bite-rule"><span aria-hidden="true">♡</span> Survive the night and its last swarm. Three bites ends the run.</p>
         </div>
       </aside>
 
+      <div class="game-stage">
       <section class="cabinet" aria-label="Namboothiri mosquito game">
         <header class="game-hud">
           <div class="hud-score"><span>Score</span><strong id="score">0</strong></div>
-          <div id="ammo-hud" class="hud-ammo"><span>Ammo</span><strong id="ammo">11</strong></div>
+          <div id="ammo-hud" class="hud-ammo"><span>Ammo</span><strong id="ammo">12</strong></div>
           <div class="hud-time"><span id="clock-label">Time left</span><strong id="clock">0:34</strong></div>
           <div class="hud-controls">
             <div class="hearts" id="hearts" role="img" aria-label="Three bites remaining">
@@ -58,7 +60,7 @@
             <section id="menu-panel" class="game-panel" aria-labelledby="menu-title">
               <p class="mobile-name">Namboothiri vs. the Mosquitoes</p>
               <h2 id="menu-title" tabindex="-1">Pick a night</h2>
-              <p class="mobile-charge-help">Gold carriers give +2 ammo. A charged double zap refunds one shot.</p>
+              <p class="mobile-charge-help">Gold carriers give +3 ammo. Mosquitoes with diamond badges drop power-up charges.</p>
               <div id="night-list" class="night-list"></div>
               <div class="preferences" aria-label="Game preferences">
                 <button type="button" data-preference="sound" aria-pressed="true">Sound</button>
@@ -87,8 +89,16 @@
                 <div><dt>Accuracy</dt><dd id="result-accuracy"></dd></div>
                 <div><dt>Best streak</dt><dd id="result-streak"></dd></div>
               </dl>
+              <section id="power-shop" class="power-shop" aria-labelledby="power-shop-title" hidden>
+                <div class="shop-heading">
+                  <h3 id="power-shop-title">Power-ups</h3>
+                  <span id="shop-balance" role="status"></span>
+                </div>
+                <div id="shop-list" class="shop-list"></div>
+                <p id="shop-note"></p>
+              </section>
               <div class="panel-actions">
-                <button class="action primary" id="next-night" type="button" hidden>Next night</button>
+                <button class="action primary" id="next-night" type="button" hidden>Next night ↗</button>
                 <button class="action" id="retry" type="button">Try again</button>
                 <button class="action" id="result-menu" type="button">Night select</button>
               </div>
@@ -101,6 +111,8 @@
         </div>
         <footer id="control-hint" class="control-hint"><span aria-hidden="true">✦</span><span id="hint-text">Hold to charge · Drag to aim · Release to zap</span></footer>
       </section>
+      <aside id="power-rail" class="power-rail" aria-label="Power-up charges" hidden></aside>
+      </div>
     </main>
     <script type="module" src="/src/namboothiri/main.js"></script>
   </body>
